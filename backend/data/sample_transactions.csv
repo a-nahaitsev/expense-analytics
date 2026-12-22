@@ -1,0 +1,44 @@
+date,description,amount
+2026-01-02,Salary January payroll,3200.00
+2026-01-03,City Rent January, -950.00
+2026-01-04,Lidl supermarket groceries,-64.20
+2026-01-05,Uber trip to office,-12.40
+2026-01-06,Starbucks coffee,-4.80
+2026-01-07,Electric utility bill,-78.15
+2026-01-08,Amazon store order,-39.99
+2026-01-09,Pharmacy clinic visit,-22.50
+2026-01-11,Aldi market fruit,-18.35
+2026-01-12,Metro monthly pass,-45.00
+2026-01-14,Pizza restaurant dinner,-27.60
+2026-01-16,Internet mobile plan,-29.90
+2026-01-18,Shell fuel station,-51.10
+2026-01-20,Zara mall shopping,-74.00
+2026-01-22,Dentist hospital checkup,-60.00
+2026-01-25,Tesco grocery run,-41.75
+2026-01-28,Cafe lunch with team,-16.40
+2026-02-01,Salary February payroll,3200.00
+2026-02-02,City Rent February,-950.00
+2026-02-03,Walmart supermarket,-88.12
+2026-02-05,Bolt ride airport,-23.70
+2026-02-06,Coffee cafe morning,-5.10
+2026-02-08,Water utility bill,-32.40
+2026-02-10,IKEA store furniture,-129.00
+2026-02-12,Doctor clinic appointment,-40.00
+2026-02-14,Sushi restaurant dinner,-48.90
+2026-02-16,Train ticket weekend,-19.50
+2026-02-18,Lidl supermarket weekly,-55.30
+2026-02-20,Amazon store gadgets,-21.45
+2026-02-22,Parking garage downtown,-8.00
+2026-02-25,McDonalds lunch,-9.70
+2026-02-27,Refund from Amazon store,21.45
+2026-03-01,Salary March payroll,3200.00
+2026-03-02,City Rent March,-950.00
+2026-03-04,Grocery market greens,-33.80
+2026-03-06,Uber trip evening,-14.20
+2026-03-08,Internet home bill,-34.00
+2026-03-10,Restaurant birthday dinner,-72.00
+2026-03-12,Pharmacy medicine,-15.60
+2026-03-15,Shopping mall clothes,-61.25
+not-a-date,Broken row should be rejected,abc
+2026-03-18,,-10.00
+2026-03-20,Unknown kiosk purchase,-7.50

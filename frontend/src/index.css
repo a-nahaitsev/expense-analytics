@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light;
+  --bg: #f3eee4;
+  --bg-accent: #e7efe8;
+  --ink: #1c1915;
+  --muted: #6b645b;
+  --line: #ddd4c6;
+  --card: #fffdf8;
+  --forest: #1f6b4a;
+  --forest-dark: #164e36;
+  --clay: #b42318;
+  --gold: #b8860b;
+  --shadow: 0 18px 40px rgba(48, 38, 24, 0.08);
+  font-family: Outfit, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at top left, #efe4cf 0, transparent 32%),
+    radial-gradient(circle at top right, #dce8df 0, transparent 28%),
+    var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+code {
+  font-family: Consolas, ui-monospace, monospace;
+  background: #efe6d6;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}

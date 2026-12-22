@@ -1,0 +1,9 @@
+{
+  "include": ["backend/app"],
+  "exclude": ["**/node_modules", "**/__pycache__", "backend/.venv", "frontend"],
+  "extraPaths": ["backend"],
+  "venvPath": "backend",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "pythonPlatform": "Windows"
+}
