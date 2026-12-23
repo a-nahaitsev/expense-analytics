@@ -36,14 +36,15 @@ npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-`start.bat` runs the whole local stack on Windows. Node.js 20.19+ or 22.12+ is required.
+`start.bat` runs the whole local stack on Windows. Node.js 26 LTS is required.
 
 ## Rules
 
 - **Per-user isolation.** Every route that reads or writes transactions takes `UserId` and filters by `Transaction.user_id`. Add a test with a second user for any new data route. Only `/health` is public.
 - **Fail closed.** Missing Auth0 settings must keep the API closed.
 - **Schema changes.** There is no migration tool. `create_all` never alters an existing table, so extend `upgrade_db` in `db.py`, keep it safe to run on every start, and never drop user rows.
-- **Upload limits** (2 MB, 10,000 rows) live in `limits.py`. Keep the README in step if they change.
+- **Limits** (2 MB and 10,000 rows per upload, 50,000 rows per user, 10 imports per minute) live in `limits.py`; description and amount limits in `csv_import.py`. Keep the README in step if they change.
+- **Totals** are computed by the API (`/summary/by-category`), never from the page of rows in the browser.
 - **Categories** are listed in `categories.py` and again in `App.tsx` (`CATEGORIES`, `CATEGORY_COLORS`). Change both.
 - **Tests** must not need Postgres or a real Auth0 tenant.
 - **Secrets.** Never commit `.env`, `.env.local`, connection strings or tokens. New variables go into the matching `.env.example` with placeholder values.

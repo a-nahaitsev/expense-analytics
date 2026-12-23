@@ -1,10 +1,20 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchSummary, fetchTransactions, importCsv, type Transaction } from '../api'
+import {
+  deleteTransactions,
+  fetchSummary,
+  fetchTransactions,
+  importCsv,
+  type CategorySummary,
+  type Filters,
+  type Transaction,
+} from '../api'
 import App from '../App'
 
 vi.mock('../api', () => ({
+  PAGE_SIZE: 100,
+  deleteTransactions: vi.fn(),
   fetchTransactions: vi.fn(),
   fetchSummary: vi.fn(),
   importCsv: vi.fn(),
@@ -16,6 +26,24 @@ const rows: Transaction[] = [
   { id: 3, booked_on: '2026-01-06', description: 'Starbucks coffee', amount: -5, category: 'Dining' },
 ]
 
+// What the API would answer: it filters and totals on the server.
+function matching(filters: Filters) {
+  return rows.filter((row) =>
+    row.description.toLowerCase().includes((filters.search ?? '').toLowerCase()),
+  )
+}
+
+function summarize(list: Transaction[]): CategorySummary[] {
+  return list.map((row) => ({
+    category: row.category,
+    total: row.amount,
+    count: 1,
+    income: Math.max(row.amount, 0),
+    spent: Math.max(-row.amount, 0),
+    spent_count: row.amount < 0 ? 1 : 0,
+  }))
+}
+
 beforeEach(() => {
   // jsdom has no layout engine; the chart container only needs this to exist.
   vi.stubGlobal(
@@ -26,8 +54,8 @@ beforeEach(() => {
       disconnect() {}
     },
   )
-  vi.mocked(fetchTransactions).mockResolvedValue(rows)
-  vi.mocked(fetchSummary).mockResolvedValue([])
+  vi.mocked(fetchTransactions).mockImplementation(async (filters) => matching(filters))
+  vi.mocked(fetchSummary).mockImplementation(async (filters) => summarize(matching(filters)))
 })
 
 afterEach(() => {
@@ -63,13 +91,13 @@ describe('App', () => {
 
     await user.type(screen.getByPlaceholderText('Merchant or description'), 'LIDL')
 
+    await waitFor(() => expect(kpi('Spending')).toBe('$60.00'))
     const table = screen.getByRole('table')
     expect(within(table).getByText('Lidl supermarket')).toBeTruthy()
     expect(within(table).queryByText('Starbucks coffee')).toBeNull()
-    expect(kpi('Spending')).toBe('$60.00')
 
     await user.click(screen.getByRole('button', { name: 'Reset' }))
-    expect(kpi('Spending')).toBe('$65.00')
+    await waitFor(() => expect(kpi('Spending')).toBe('$65.00'))
   })
 
   it('reloads data when a category is picked', async () => {
@@ -81,6 +109,7 @@ describe('App', () => {
     await waitFor(() =>
       expect(fetchTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({ category: 'Dining' }),
+        0,
       ),
     )
   })
@@ -104,6 +133,32 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Import CSV' }))
 
     await screen.findByText('Imported 2 rows. Skipped 1 duplicates. Rejected 3 invalid rows.')
+  })
+
+  it('pages through more rows than one page holds', async () => {
+    const user = userEvent.setup()
+    vi.mocked(fetchSummary).mockResolvedValue([{ ...summarize(rows)[1], count: 250 }])
+    render(<App />)
+    await screen.findByText('Page 1 of 3')
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    await screen.findByText('Page 2 of 3')
+    expect(fetchTransactions).toHaveBeenLastCalledWith(expect.anything(), 100)
+  })
+
+  it('deletes the data only after confirmation', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
+    vi.stubGlobal('confirm', confirm)
+    vi.mocked(deleteTransactions).mockResolvedValue({ deleted: 3 })
+    await renderLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Delete my data' }))
+    expect(deleteTransactions).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Delete my data' }))
+    await screen.findByText('Deleted 3 transactions.')
   })
 
   it('shows the error when loading fails', async () => {

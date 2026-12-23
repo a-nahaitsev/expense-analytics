@@ -39,7 +39,12 @@ def token(key=KEY, **changes) -> str:
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("get", "/transactions"), ("get", "/summary/by-category"), ("post", "/imports")],
+    [
+        ("get", "/transactions"),
+        ("delete", "/transactions"),
+        ("get", "/summary/by-category"),
+        ("post", "/imports"),
+    ],
 )
 def test_data_routes_need_a_token(anonymous, method, path):
     files = {"file": ("a.csv", b"x", "text/csv")} if method == "post" else None

@@ -8,6 +8,7 @@ Expected columns: date, description, amount
   and "-1 234,50" are all accepted
 """
 
+import logging
 import math
 import re
 from datetime import date
@@ -19,6 +20,12 @@ from app.categories import categorize
 from app.limits import MAX_CSV_ROWS
 
 REQUIRED_COLUMNS = ("date", "description", "amount")
+# The size of the description column in the database.
+MAX_DESCRIPTION_LENGTH = 255
+# Far above any personal payment, and small enough that sums cannot overflow.
+MAX_AMOUNT = 1_000_000_000_000
+
+logger = logging.getLogger(__name__)
 
 # Day, month and year around "." or "/".
 NUMERIC_DATE = re.compile(r"(\d{1,2})([./])(\d{1,2})\2(\d{4}|\d{2})")
@@ -45,7 +52,11 @@ def load_transactions(file_bytes: bytes) -> tuple[pd.DataFrame, int]:
         # One row over the limit is enough to know that the file is too long.
         raw = pd.read_csv(BytesIO(file_bytes), dtype=str, nrows=MAX_CSV_ROWS + 1)
     except Exception as exc:  # noqa: BLE001 - we convert any parse failure into a clear API error
-        raise CsvImportError(f"Could not read CSV: {exc}") from exc
+        # The parser's own message goes to the server log, not to the user.
+        logger.warning("Could not parse an uploaded CSV: %s", exc)
+        raise CsvImportError(
+            "Could not read CSV. Use a comma-separated UTF-8 text file with a header row."
+        ) from exc
 
     raw.columns = [str(column).strip().lower() for column in raw.columns]
     missing = [column for column in REQUIRED_COLUMNS if column not in raw.columns]
@@ -63,9 +74,13 @@ def load_transactions(file_bytes: bytes) -> tuple[pd.DataFrame, int]:
 
     # Keep only the columns we understand, then drop rows with empty cells.
     frame = raw.loc[:, list(REQUIRED_COLUMNS)].copy()
-    frame["description"] = frame["description"].astype(str).str.strip()
+    # PostgreSQL cannot store the NUL character.
+    frame["description"] = (
+        frame["description"].astype(str).str.replace("\x00", "", regex=False).str.strip()
+    )
     frame = frame.replace({"description": {"": pd.NA, "nan": pd.NA}})
     frame = frame.dropna(subset=["date", "description", "amount"])
+    frame = frame[frame["description"].map(len) <= MAX_DESCRIPTION_LENGTH].copy()
 
     # Convert text into real types. Invalid values become empty and are dropped.
     # Dates are plain dates (no time) so the database and API stay simple.
@@ -127,4 +142,6 @@ def _parse_amount(text: str) -> float | None:
     except ValueError:
         return None
     # float() also accepts "inf" and "nan", which are not amounts.
-    return value if math.isfinite(value) else None
+    if not math.isfinite(value) or abs(value) > MAX_AMOUNT:
+        return None
+    return value

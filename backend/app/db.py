@@ -78,14 +78,17 @@ def get_session():
         session.close()
 
 
-def transaction_exists(
-    session, user_id: str, booked_on: date, description: str, amount: float
-) -> bool:
-    """Skip exact duplicates so re-importing the same CSV does not double the data."""
-    statement = select(Transaction.id).where(
+def existing_keys(
+    session, user_id: str, first: date, last: date
+) -> set[tuple[date, str, float]]:
+    """(date, description, amount) of the user's rows in a date range, in one query.
+
+    Used to skip exact duplicates, so re-importing a CSV does not double the data.
+    """
+    statement = select(
+        Transaction.booked_on, Transaction.description, Transaction.amount
+    ).where(
         Transaction.user_id == user_id,
-        Transaction.booked_on == booked_on,
-        Transaction.description == description,
-        Transaction.amount == amount,
+        Transaction.booked_on.between(first, last),
     )
-    return session.scalar(statement) is not None
+    return {(row.booked_on, row.description, row.amount) for row in session.execute(statement)}

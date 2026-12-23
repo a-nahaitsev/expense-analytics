@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import {
   Bar,
   BarChart,
@@ -10,6 +10,8 @@ import {
   YAxis,
 } from 'recharts'
 import {
+  PAGE_SIZE,
+  deleteTransactions,
   fetchSummary,
   fetchTransactions,
   importCsv,
@@ -69,54 +71,98 @@ function formatDate(value: string): string {
 function App() {
   const [filters, setFilters] = useState<Filters>(emptyFilters)
   const [search, setSearch] = useState('')
+  // The search text that is sent to the API, a moment after the typing stops.
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(0)
+  // Bumped after the data changes, to load it again.
+  const [version, setVersion] = useState(0)
   const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [, setSummary] = useState<CategorySummary[]>([])
+  const [summary, setSummary] = useState<CategorySummary[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [file, setFile] = useState<File | null>(null)
-  const [status, setStatus] = useState('Import a bank CSV to populate the ledger.')
+  // Result of the last import or delete, shown until the view changes.
+  const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [dragging, setDragging] = useState(false)
-
-  async function loadDashboard(nextFilters: Filters, announceCount = true) {
-    setLoading(true)
-    setError('')
-    try {
-      const [nextTransactions, nextSummary] = await Promise.all([
-        fetchTransactions(nextFilters),
-        fetchSummary(nextFilters),
-      ])
-      setTransactions(nextTransactions)
-      setSummary(nextSummary)
-      if (!announceCount) return
-      if (nextTransactions.length === 0) {
-        setStatus('No transactions match the current filters.')
-      } else {
-        setStatus(
-          `${nextTransactions.length} transaction${nextTransactions.length === 1 ? '' : 's'} loaded.`,
-        )
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load dashboard data.')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const latestRequest = useRef(0)
 
   useEffect(() => {
-    void loadDashboard(filters)
-  }, [filters])
+    const timer = setTimeout(() => {
+      const next = search.trim()
+      if (next === query) return
+      setQuery(next)
+      setPage(0)
+      setNotice('')
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search, query])
+
+  useEffect(() => {
+    async function load() {
+      // A slow earlier request must not overwrite the answer to a newer one.
+      const request = ++latestRequest.current
+      setLoading(true)
+      setError('')
+      try {
+        const nextFilters = { ...filters, search: query }
+        const [nextTransactions, nextSummary] = await Promise.all([
+          fetchTransactions(nextFilters, page * PAGE_SIZE),
+          fetchSummary(nextFilters),
+        ])
+        if (request !== latestRequest.current) return
+        setTransactions(nextTransactions)
+        setSummary(nextSummary)
+        setLoaded(true)
+      } catch (err) {
+        if (request !== latestRequest.current) return
+        setError(err instanceof Error ? err.message : 'Could not load dashboard data.')
+      }
+      setLoading(false)
+    }
+    void load()
+  }, [filters, query, page, version])
+
+  function changeFilters(change: Partial<Filters>) {
+    setFilters((current) => ({ ...current, ...change }))
+    setPage(0)
+    setNotice('')
+  }
+
+  function changePage(next: number) {
+    setPage(next)
+    setNotice('')
+  }
+
+  function reload(message: string) {
+    setNotice(message)
+    setPage(0)
+    setVersion((current) => current + 1)
+  }
 
   async function runImport(nextFile: File) {
     setLoading(true)
     setError('')
     try {
       const result = await importCsv(nextFile)
-      await loadDashboard(filters, false)
-      setStatus(
+      reload(
         `Imported ${result.imported} rows. Skipped ${result.skipped_duplicates} duplicates. Rejected ${result.rejected} invalid rows.`,
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Import failed.')
+      setLoading(false)
+    }
+  }
+
+  async function onDeleteData() {
+    if (!window.confirm('Delete all your transactions? This cannot be undone.')) return
+    setLoading(true)
+    setError('')
+    try {
+      const result = await deleteTransactions()
+      reload(`Deleted ${result.deleted} transaction${result.deleted === 1 ? '' : 's'}.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete your data.')
       setLoading(false)
     }
   }
@@ -154,34 +200,25 @@ function App() {
     void runImport(dropped)
   }
 
-  const visibleTransactions = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return transactions
-    return transactions.filter((row) => row.description.toLowerCase().includes(query))
-  }, [transactions, search])
+  // Totals and the chart come from the API, which counts every matching row.
+  const chartData = summary
+    .filter((row) => row.spent_count > 0 && row.category !== 'Income')
+    .map((row) => ({ category: row.category, spent: row.spent, count: row.spent_count }))
+    .sort((a, b) => b.spent - a.spent)
 
-  const chartData = useMemo(() => {
-    const totals = new Map<string, { spent: number; count: number }>()
-    for (const row of visibleTransactions) {
-      if (row.amount >= 0 || row.category === 'Income') continue
-      const current = totals.get(row.category) ?? { spent: 0, count: 0 }
-      current.spent += Math.abs(row.amount)
-      current.count += 1
-      totals.set(row.category, current)
-    }
-    return [...totals.entries()]
-      .map(([category, value]) => ({ category, ...value }))
-      .sort((a, b) => b.spent - a.spent)
-  }, [visibleTransactions])
-
-  const spent = visibleTransactions
-    .filter((row) => row.amount < 0)
-    .reduce((sum, row) => sum + Math.abs(row.amount), 0)
-  const income = visibleTransactions
-    .filter((row) => row.amount > 0)
-    .reduce((sum, row) => sum + row.amount, 0)
+  const total = summary.reduce((sum, row) => sum + row.count, 0)
+  const spent = summary.reduce((sum, row) => sum + row.spent, 0)
+  const income = summary.reduce((sum, row) => sum + row.income, 0)
   const net = income - spent
   const hasActiveFilters = Boolean(filters.category || filters.dateFrom || filters.dateTo || search)
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const status =
+    notice ||
+    (!loaded
+      ? 'Import a bank CSV to populate the ledger.'
+      : total === 0
+        ? 'No transactions match the current filters.'
+        : `${total} transaction${total === 1 ? '' : 's'} loaded.`)
 
   return (
     <div className="shell">
@@ -214,7 +251,7 @@ function App() {
           </article>
           <article className="kpi">
             <span>Transactions</span>
-            <strong>{visibleTransactions.length}</strong>
+            <strong>{total}</strong>
           </article>
         </section>
 
@@ -264,8 +301,9 @@ function App() {
                 className="btn btn-ghost"
                 type="button"
                 onClick={() => {
-                  setFilters(emptyFilters)
+                  changeFilters(emptyFilters)
                   setSearch('')
+                  setQuery('')
                 }}
               >
                 Reset
@@ -287,9 +325,7 @@ function App() {
               <input
                 type="date"
                 value={filters.dateFrom}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, dateFrom: event.target.value }))
-                }
+                onChange={(event) => changeFilters({ dateFrom: event.target.value })}
               />
             </label>
             <label>
@@ -297,9 +333,7 @@ function App() {
               <input
                 type="date"
                 value={filters.dateTo}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, dateTo: event.target.value }))
-                }
+                onChange={(event) => changeFilters({ dateTo: event.target.value })}
               />
             </label>
           </div>
@@ -307,7 +341,7 @@ function App() {
             <button
               type="button"
               className={`chip${filters.category === '' ? ' active' : ''}`}
-              onClick={() => setFilters((current) => ({ ...current, category: '' }))}
+              onClick={() => changeFilters({ category: '' })}
             >
               All
             </button>
@@ -316,7 +350,7 @@ function App() {
                 key={category}
                 type="button"
                 className={`chip${filters.category === category ? ' active' : ''}`}
-                onClick={() => setFilters((current) => ({ ...current, category }))}
+                onClick={() => changeFilters({ category })}
               >
                 {category}
               </button>
@@ -381,13 +415,23 @@ function App() {
         <section className="card">
           <div className="card-head">
             <h2>Transactions</h2>
-            <p className="hint">{visibleTransactions.length} shown</p>
+            <p className="hint">
+              {transactions.length} of {total} shown
+            </p>
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={() => void onDeleteData()}
+              disabled={loading}
+            >
+              Delete my data
+            </button>
           </div>
-          {visibleTransactions.length === 0 ? (
+          {transactions.length === 0 ? (
             <div className="empty">
-              {transactions.length === 0
-                ? 'No transactions yet. Import a CSV to start the ledger.'
-                : 'No rows match this search.'}
+              {hasActiveFilters
+                ? 'No rows match these filters.'
+                : 'No transactions yet. Import a CSV to start the ledger.'}
             </div>
           ) : (
             <div className="table-wrap">
@@ -401,7 +445,7 @@ function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleTransactions.map((row) => (
+                  {transactions.map((row) => (
                     <tr key={row.id}>
                       <td>{formatDate(row.booked_on)}</td>
                       <td>{row.description}</td>
@@ -423,6 +467,29 @@ function App() {
               </table>
             </div>
           )}
+          {pageCount > 1 ? (
+            <nav className="pager" aria-label="Transaction pages">
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() => changePage(page - 1)}
+                disabled={loading || page === 0}
+              >
+                Previous
+              </button>
+              <span>
+                Page {page + 1} of {pageCount}
+              </span>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() => changePage(page + 1)}
+                disabled={loading || page + 1 >= pageCount}
+              >
+                Next
+              </button>
+            </nav>
+          ) : null}
         </section>
       </div>
     </div>

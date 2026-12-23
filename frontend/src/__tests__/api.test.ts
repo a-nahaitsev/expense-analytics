@@ -18,25 +18,29 @@ const noFilters = { category: '', dateFrom: '', dateTo: '' }
 const allFilters = { category: 'Dining', dateFrom: '2026-01-01', dateTo: '2026-01-31' }
 
 describe('api', () => {
-  it('sends no query string without filters', async () => {
+  it('asks for the first page without filters', async () => {
     await fetchTransactions(noFilters)
     expect(requestedUrl().pathname).toBe('/transactions')
-    expect(requestedUrl().search).toBe('')
+    expect(requestedUrl().search).toBe('?limit=100&offset=0')
   })
 
   it('sends all filters for transactions', async () => {
-    await fetchTransactions(allFilters)
+    await fetchTransactions({ ...allFilters, search: 'cafe' }, 200)
     expect(Object.fromEntries(requestedUrl().searchParams)).toEqual({
       category: 'Dining',
       date_from: '2026-01-01',
       date_to: '2026-01-31',
+      search: 'cafe',
+      limit: '100',
+      offset: '200',
     })
   })
 
-  it('sends only dates for the summary', async () => {
+  it('sends the same filters for the summary', async () => {
     await fetchSummary(allFilters)
     expect(requestedUrl().pathname).toBe('/summary/by-category')
     expect(Object.fromEntries(requestedUrl().searchParams)).toEqual({
+      category: 'Dining',
       date_from: '2026-01-01',
       date_to: '2026-01-31',
     })

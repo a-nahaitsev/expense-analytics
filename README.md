@@ -13,8 +13,9 @@ Press **Sign up** to create an account, or **Log in** if you already have one. E
 - automatic categories: Groceries, Transport, Rent, Utilities, Dining, Shopping, Health, Sports, Income, Other;
 - totals: income, spending, net and number of transactions;
 - filters by category and date, and search by description;
+- a paged transaction table, 100 rows per page;
+- a **Delete my data** button that removes all of your transactions;
 - a chart and breakdown of spending by category;
-- a transaction table.
 
 Amounts are shown in US dollars.
 
@@ -29,7 +30,8 @@ date,description,amount
 - **Columns:** `date`, `description`, `amount` (column names are not case-sensitive, extra columns are ignored). The separator is a comma.
 - **Date:** `2026-03-14`, `14.03.2026` or `03/14/2026`. In slash dates the month comes first, unless the file shows that the day does.
 - **Amount:** negative is an expense, positive is income. `-1234.50`, `"-1,234.50"` and `"-1 234,50"` are all accepted. Quote values that contain a comma.
-- **Limits:** up to 2 MB and 10,000 rows per upload.
+- **Limits:** up to 2 MB and 10,000 rows per upload, 50,000 transactions per account, 10 imports per minute and one at a time.
+- **Values:** a description of up to 255 characters, an amount of up to 1,000,000,000,000 either way.
 
 Rows with empty or invalid values are rejected. When you import again, transactions with the same date, description and amount as ones already in your account are skipped. After an import the app shows how many rows were added, skipped and rejected.
 
@@ -50,8 +52,9 @@ Data flow: CSV → pandas → category rules → PostgreSQL → REST API → das
 |---|---|
 | `GET /health` | health check, no authorization |
 | `POST /imports` | CSV import |
-| `GET /transactions` | filtered list of transactions |
-| `GET /summary/by-category` | totals by category |
+| `GET /transactions` | filtered list of transactions, one page at a time (`limit` up to 500, `offset`) |
+| `DELETE /transactions` | delete all of your transactions |
+| `GET /summary/by-category` | totals by category for the same filters |
 
 Every route except `/health` requires an Auth0 access token.
 
@@ -60,7 +63,7 @@ Every route except `/health` requires an Auth0 access token.
 You need:
 
 - Python 3.12
-- Node.js 20.19+ or 22.12+
+- Node.js 26 LTS (`nvm install 26.15.1`)
 - Docker Desktop
 - an Auth0 account
 
@@ -92,6 +95,7 @@ Fill them in with the values from your Auth0 account. Never commit these files.
 | `DATABASE_URL` | backend | SQLAlchemy connection string (`postgresql+psycopg://…`); without it the local database from `docker-compose.yml` is used |
 | `CORS_ORIGINS` | backend | allowed web interface addresses, comma-separated; local ones by default |
 | `LEGACY_OWNER_ID` | backend | optional, see below |
+| `ENABLE_API_DOCS` | backend | `1` turns on `/docs`; leave unset in production |
 | `VITE_AUTH0_DOMAIN` | frontend | Auth0 domain |
 | `VITE_AUTH0_CLIENT_ID` | frontend | the application's Client ID |
 | `VITE_AUTH0_AUDIENCE` | frontend | the same API Identifier |
@@ -139,7 +143,7 @@ npm --prefix frontend run dev
 
 On macOS and Linux use `python3.12` instead of `py -3.12`, and `backend/.venv/bin/python` instead of `backend/.venv/Scripts/python.exe`.
 
-Web interface: http://localhost:5173. API docs: http://127.0.0.1:8000/docs.
+Web interface: http://localhost:5173. API docs: http://127.0.0.1:8000/docs when `ENABLE_API_DOCS=1` (`start.bat` sets it).
 
 ## Hosting
 
@@ -148,6 +152,7 @@ Production runs on **Render**, with a **Neon** PostgreSQL database. A push to `m
 To deploy your own copy:
 
 - set `DATABASE_URL`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE` and `CORS_ORIGINS` for the backend;
+- set `NODE_VERSION` to `26.15.1` for the static site;
 - set `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE` and `VITE_API_URL` for the frontend (they are built into the bundle);
 - add the site's address to the three URL fields of the Auth0 application.
 

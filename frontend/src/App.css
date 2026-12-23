@@ -455,3 +455,11 @@ th {
   display: grid;
   gap: 10px;
 }
+
+.pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}

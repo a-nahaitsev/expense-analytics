@@ -2,8 +2,14 @@
 setlocal
 cd /d "%~dp0"
 
-set "NODE_DIR=%LOCALAPPDATA%\nvm\v20.20.0"
-if exist "%NODE_DIR%\node.exe" set "PATH=%NODE_DIR%;%PATH%"
+rem Node.js 26 (current LTS). Use the newest 26.x that nvm has, else the one on PATH.
+set "NVM_DIR=%NVM_HOME%"
+if not defined NVM_DIR set "NVM_DIR=%LOCALAPPDATA%\nvm"
+set "NODE_DIR="
+for /f "delims=" %%D in ('dir /b /ad /o-n "%NVM_DIR%\v26.*" 2^>nul') do if not defined NODE_DIR set "NODE_DIR=%NVM_DIR%\%%D"
+if defined NODE_DIR set "PATH=%NODE_DIR%;%PATH%"
+node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 1)" 2>nul
+if errorlevel 1 goto :node_error
 
 echo [1/3] Postgres...
 docker compose up -d --wait
@@ -18,6 +24,8 @@ backend\.venv\Scripts\python.exe -m pip install -q -r backend\requirements.txt
 if errorlevel 1 goto :error
 if not exist "backend\.env" goto :auth_error
 if not exist "frontend\.env.local" goto :auth_error
+rem Show the API docs at /docs on this computer only; production leaves them off.
+set "ENABLE_API_DOCS=1"
 start "backend" cmd /k backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --env-file backend\.env --reload --host 127.0.0.1 --port 8000
 
 echo [3/3] Frontend...
@@ -36,9 +44,16 @@ echo Docker failed. Make sure Docker Desktop is running, then start this file ag
 pause
 exit /b 1
 
+:node_error
+echo.
+echo Node.js 26 LTS is required. Install it with: nvm install 26.15.1
+echo Or download it from https://nodejs.org/
+pause
+exit /b 1
+
 :auth_error
 echo.
-echo Auth0 is not configured. See "Login with Auth0" in README.md.
+echo Auth0 is not configured. See "Set up Auth0" in README.md.
 pause
 exit /b 1
 
