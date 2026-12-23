@@ -353,6 +353,19 @@ th {
   padding: 16px 20px 0;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-user {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.auth-bar .btn {
+  flex-shrink: 0;
 }
 
 /* Logged-out screen: a blurred placeholder dashboard behind the login popup. */

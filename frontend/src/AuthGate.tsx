@@ -5,8 +5,15 @@ import DashboardSkeleton from './DashboardSkeleton'
 
 // Shows the dashboard only to a logged-in user.
 export default function AuthGate({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, error, loginWithRedirect, logout, getAccessTokenSilently } =
-    useAuth0()
+  const {
+    isLoading,
+    isAuthenticated,
+    user,
+    error,
+    loginWithRedirect,
+    logout,
+    getAccessTokenSilently,
+  } = useAuth0()
 
   // A layout effect runs before the dashboard's first request.
   useLayoutEffect(() => {
@@ -52,9 +59,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
 
+  const userLabel = user?.email || user?.name
+
   return (
     <>
       <div className="auth-bar">
+        {userLabel ? <span className="auth-user">{userLabel}</span> : null}
         <button
           className="btn btn-ghost"
           type="button"

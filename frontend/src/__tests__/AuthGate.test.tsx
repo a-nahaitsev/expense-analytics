@@ -9,10 +9,11 @@ vi.mock('@auth0/auth0-react', () => ({ useAuth0: vi.fn() }))
 
 const loginWithRedirect = vi.fn()
 
-function auth(isAuthenticated: boolean) {
+function auth(isAuthenticated: boolean, user?: { email?: string; name?: string }) {
   vi.mocked(useAuth0).mockReturnValue({
     isLoading: false,
     isAuthenticated,
+    user,
     loginWithRedirect,
     logout: vi.fn(),
     getAccessTokenSilently: vi.fn().mockResolvedValue('token-123'),
@@ -42,6 +43,14 @@ describe('AuthGate', () => {
     expect(loginWithRedirect).toHaveBeenLastCalledWith({
       authorizationParams: { screen_hint: 'signup' },
     })
+  })
+
+  it('shows the signed-in email next to Log out', () => {
+    auth(true, { email: 'ann@example.com', name: 'Ann' })
+    render(<AuthGate>secret ledger</AuthGate>)
+
+    const logOut = screen.getByRole('button', { name: 'Log out' })
+    expect(logOut.parentElement?.textContent).toContain('ann@example.com')
   })
 
   it('sends the token with API requests after login', async () => {
