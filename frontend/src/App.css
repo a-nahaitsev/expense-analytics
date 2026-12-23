@@ -46,6 +46,7 @@
   padding: 10px 16px;
   cursor: pointer;
   font-weight: 600;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .btn:disabled {
@@ -66,6 +67,12 @@
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-accent);
+  border-color: var(--forest);
+  color: var(--forest-dark);
 }
 
 .layout {
@@ -217,12 +224,25 @@
   padding: 6px 11px;
   cursor: pointer;
   color: var(--ink);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.chip:hover {
+  background: var(--bg-accent);
+  border-color: var(--forest);
+  color: var(--forest-dark);
 }
 
 .chip.active {
   background: var(--ink);
   color: white;
   border-color: var(--ink);
+}
+
+.chip.active:hover {
+  background: #3d372f;
+  border-color: #3d372f;
+  color: white;
 }
 
 .split {
