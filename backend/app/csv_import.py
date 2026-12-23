@@ -16,6 +16,7 @@ from io import BytesIO
 import pandas as pd
 
 from app.categories import categorize
+from app.limits import MAX_CSV_ROWS
 
 REQUIRED_COLUMNS = ("date", "description", "amount")
 
@@ -41,7 +42,8 @@ def load_transactions(file_bytes: bytes) -> tuple[pd.DataFrame, int]:
     """
     try:
         # pandas reads the CSV into a DataFrame: a table with named columns.
-        raw = pd.read_csv(BytesIO(file_bytes), dtype=str)
+        # One row over the limit is enough to know that the file is too long.
+        raw = pd.read_csv(BytesIO(file_bytes), dtype=str, nrows=MAX_CSV_ROWS + 1)
     except Exception as exc:  # noqa: BLE001 - we convert any parse failure into a clear API error
         raise CsvImportError(f"Could not read CSV: {exc}") from exc
 
@@ -54,6 +56,10 @@ def load_transactions(file_bytes: bytes) -> tuple[pd.DataFrame, int]:
         )
 
     original_count = len(raw)
+    if original_count > MAX_CSV_ROWS:
+        raise CsvImportError(
+            f"The file has too many rows. The limit is {MAX_CSV_ROWS:,} rows; split it into parts."
+        )
 
     # Keep only the columns we understand, then drop rows with empty cells.
     frame = raw.loc[:, list(REQUIRED_COLUMNS)].copy()

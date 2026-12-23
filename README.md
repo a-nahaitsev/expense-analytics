@@ -18,6 +18,7 @@ Data flow: CSV file → pandas DataFrame → category rules in ordinary Python �
 - `backend/app/main.py` — FastAPI routes: `/health`, `/imports`, `/transactions`, `/summary/by-category`.
 
 CSV format: `date,description,amount`. Negative amount = expense, positive = income.
+One upload is limited to 2 MB and 10,000 rows.
 
 ## Requirements
 
@@ -78,8 +79,14 @@ In the [Auth0 dashboard](https://manage.auth0.com/):
 
 1. **Applications → APIs → Create API.** Identifier: `https://expense-analytics-api`. Signing algorithm: RS256.
 2. **Applications → Applications → Create Application → Single Page Application.** In its settings, put `http://localhost:5173` into **Allowed Callback URLs**, **Allowed Logout URLs** and **Allowed Web Origins**.
-3. **Authentication → Database → Username-Password-Authentication.** Create your user (**User Management → Users**), then turn on **Disable Sign Ups**.
-4. In the application's **Connections** tab, turn off every social connection (for example Google). Otherwise anyone with such an account can log in and see your data.
+3. **Authentication → Database → Username-Password-Authentication.** Make sure **Disable Sign Ups** is off, so new users can register with the **Sign up** button.
+4. In the application's **Connections** tab, keep `Username-Password-Authentication` on. Social connections (for example Google) are optional.
+
+Anyone who can open the site can register. Each user sees only the transactions they imported.
+
+### Rows imported before users had their own data
+
+On start, the backend adds the `user_id` column to an existing `transactions` table. Older rows are kept but have no owner, so nobody sees them. To take them over, log in once, copy your **user_id** from **User Management → Users** in Auth0, set it as `LEGACY_OWNER_ID` for the backend and restart it. The variable can be removed afterwards.
 
 Then on your machine:
 

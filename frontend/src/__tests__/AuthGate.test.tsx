@@ -34,6 +34,16 @@ describe('AuthGate', () => {
     expect(loginWithRedirect).toHaveBeenCalled()
   })
 
+  it('opens the registration form from the Sign up button', async () => {
+    auth(false)
+    render(<AuthGate>secret ledger</AuthGate>)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign up' }))
+    expect(loginWithRedirect).toHaveBeenLastCalledWith({
+      authorizationParams: { screen_hint: 'signup' },
+    })
+  })
+
   it('sends the token with API requests after login', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response('[]'))
     vi.stubGlobal('fetch', fetchMock)

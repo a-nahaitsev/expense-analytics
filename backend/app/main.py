@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_user
 from app.csv_import import CsvImportError, load_transactions
 from app.db import Transaction, get_session, init_db, transaction_exists
+from app.limits import LimitBodySize
 
 app = FastAPI(title="Expense Analytics API")
 
@@ -20,6 +21,8 @@ app = FastAPI(title="Expense Analytics API")
 # When hosted, set CORS_ORIGINS to the address of the site (comma-separated).
 CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 
+# Added before CORS so that CORS wraps it and the browser can read the 413 error.
+app.add_middleware(LimitBodySize)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in CORS_ORIGINS.split(",") if origin.strip()],
@@ -28,8 +31,9 @@ app.add_middleware(
 )
 
 
-# Every route that touches data requires a logged-in user. /health stays public.
-PROTECTED = [Depends(require_user)]
+# Every route that touches data takes the logged-in user's id and works only on
+# that user's rows. /health stays public.
+UserId = Annotated[str, Depends(require_user)]
 
 
 class TransactionOut(BaseModel):
@@ -64,8 +68,9 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/imports", response_model=ImportResult, dependencies=PROTECTED)
+@app.post("/imports", response_model=ImportResult)
 async def import_csv(
+    user_id: UserId,
     file: Annotated[UploadFile, File()],
     session: Annotated[Session, Depends(get_session)],
 ) -> ImportResult:
@@ -90,12 +95,13 @@ async def import_csv(
         amount = float(row["amount"])
         category = str(row["category"])
 
-        if transaction_exists(session, booked_on, description, amount):
+        if transaction_exists(session, user_id, booked_on, description, amount):
             skipped_duplicates += 1
             continue
 
         session.add(
             Transaction(
+                user_id=user_id,
                 booked_on=booked_on,
                 description=description,
                 amount=amount,
@@ -112,22 +118,24 @@ async def import_csv(
     )
 
 
-@app.get("/transactions", response_model=list[TransactionOut], dependencies=PROTECTED)
+@app.get("/transactions", response_model=list[TransactionOut])
 def list_transactions(
+    user_id: UserId,
     session: Annotated[Session, Depends(get_session)],
     category: str | None = None,
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
 ) -> list[Transaction]:
-    statement = _filtered_transactions(category, date_from, date_to).order_by(
+    statement = _filtered_transactions(user_id, category, date_from, date_to).order_by(
         Transaction.booked_on.desc(),
         Transaction.id.desc(),
     )
     return list(session.scalars(statement))
 
 
-@app.get("/summary/by-category", response_model=list[CategorySummary], dependencies=PROTECTED)
+@app.get("/summary/by-category", response_model=list[CategorySummary])
 def summary_by_category(
+    user_id: UserId,
     session: Annotated[Session, Depends(get_session)],
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
@@ -138,6 +146,7 @@ def summary_by_category(
             func.sum(Transaction.amount).label("total"),
             func.count(Transaction.id).label("count"),
         )
+        .where(Transaction.user_id == user_id)
         .group_by(Transaction.category)
         .order_by(func.sum(Transaction.amount))
     )
@@ -151,11 +160,12 @@ def summary_by_category(
 
 
 def _filtered_transactions(
+    user_id: str,
     category: str | None,
     date_from: date | None,
     date_to: date | None,
 ) -> Select[tuple[Transaction]]:
-    statement = select(Transaction)
+    statement = select(Transaction).where(Transaction.user_id == user_id)
     if category:
         statement = statement.where(Transaction.category == category)
     return _apply_date_filters(statement, date_from, date_to)

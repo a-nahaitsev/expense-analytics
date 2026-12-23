@@ -27,6 +27,13 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <button className="btn btn-primary" type="button" onClick={() => void loginWithRedirect()}>
           Log in
         </button>
+        <button
+          className="btn btn-ghost"
+          type="button"
+          onClick={() => void loginWithRedirect({ authorizationParams: { screen_hint: 'signup' } })}
+        >
+          Sign up
+        </button>
       </div>
     )
   }
