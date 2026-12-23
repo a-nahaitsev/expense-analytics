@@ -2,6 +2,12 @@
 
 A local learning app: Python cleans a bank CSV and serves the data, React shows tables, filters, and a chart.
 
+## Production
+
+Live app: **https://expense-analytics-web.onrender.com/**
+
+Open the link, press **Sign up** to create an account (or **Log in**), and try it out. Each user sees only the transactions they imported.
+
 ## What each part does
 
 - **Python / FastAPI** (`backend/`): reads the CSV, cleans it with pandas, assigns categories, stores rows in Postgres, exposes a REST API.

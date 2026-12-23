@@ -354,3 +354,104 @@ th {
   display: flex;
   justify-content: flex-end;
 }
+
+/* Logged-out screen: a blurred placeholder dashboard behind the login popup. */
+.landing {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.skeleton {
+  filter: blur(6px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.sk {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: #cfc5b4;
+}
+
+.sk-title {
+  width: min(420px, 70vw);
+  height: 40px;
+  margin-bottom: 14px;
+  background: var(--ink);
+  opacity: 0.55;
+}
+
+.sk-value {
+  width: 70%;
+  height: 26px;
+  margin-top: 12px;
+}
+
+.sk-green {
+  background: var(--forest);
+}
+
+.sk-clay {
+  background: var(--clay);
+}
+
+.sk-bars {
+  display: grid;
+  gap: 22px;
+  margin-top: 24px;
+}
+
+.sk-bars .sk {
+  height: 24px;
+}
+
+.sk-rows {
+  display: grid;
+  gap: 18px;
+}
+
+.sk-row {
+  display: grid;
+  grid-template-columns: 1fr 2.5fr 1fr 0.7fr;
+  gap: 24px;
+}
+
+.landing-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  padding: 20px;
+  background: rgba(243, 238, 228, 0.35);
+}
+
+.auth-popup {
+  width: min(360px, 100%);
+  margin: auto;
+  padding: 32px 28px;
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 24px 70px rgba(48, 38, 24, 0.22);
+}
+
+.auth-popup h1 {
+  margin: 0 0 22px;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.auth-popup .banner {
+  margin: 0 0 16px;
+}
+
+.auth-popup-actions {
+  display: grid;
+  gap: 10px;
+}

@@ -1,6 +1,7 @@
 import { useAuth0 } from '@auth0/auth0-react'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { setTokenProvider } from './api'
+import DashboardSkeleton from './DashboardSkeleton'
 
 // Shows the dashboard only to a logged-in user.
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -21,19 +22,32 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   if (!isAuthenticated) {
     return (
-      <div className="auth-screen">
-        <h1>Expense Analytics</h1>
-        {error ? <p className="banner error">{error.message}</p> : null}
-        <button className="btn btn-primary" type="button" onClick={() => void loginWithRedirect()}>
-          Log in
-        </button>
-        <button
-          className="btn btn-ghost"
-          type="button"
-          onClick={() => void loginWithRedirect({ authorizationParams: { screen_hint: 'signup' } })}
-        >
-          Sign up
-        </button>
+      <div className="landing">
+        <DashboardSkeleton />
+        <main className="landing-overlay">
+          <div className="auth-popup">
+            <h1>Expense Analytics</h1>
+            {error ? <p className="banner error">{error.message}</p> : null}
+            <div className="auth-popup-actions">
+              <button
+                className="btn btn-primary"
+                type="button"
+                onClick={() => void loginWithRedirect()}
+              >
+                Log in
+              </button>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() =>
+                  void loginWithRedirect({ authorizationParams: { screen_hint: 'signup' } })
+                }
+              >
+                Sign up
+              </button>
+            </div>
+          </div>
+        </main>
       </div>
     )
   }
