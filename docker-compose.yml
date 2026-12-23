@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: expenses
       POSTGRES_DB: expenses
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - expense_pg_data:/var/lib/postgresql/data
     healthcheck:
