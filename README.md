@@ -1,24 +1,24 @@
 # Expense Analytics
 
-Вебзастосунок для аналізу особистих витрат. Ви завантажуєте банківську виписку у форматі CSV, а застосунок очищає дані, розподіляє операції за категоріями та показує, куди йдуть гроші.
+A web app for analysing personal spending. You upload a bank statement as a CSV file, and the app cleans the data, sorts transactions into categories and shows where the money goes.
 
-**Застосунок:** https://expense-analytics-web.onrender.com/
+**Live app:** https://expense-analytics-web.onrender.com/
 
-Натисніть **Sign up**, щоб створити обліковий запис, або **Log in**, якщо він уже є. Кожен користувач бачить лише власні операції. Інтерфейс англійською.
+Press **Sign up** to create an account, or **Log in** if you already have one. Each user sees only their own transactions.
 
-## Можливості
+## Features
 
-- імпорт CSV: вибрати файл і натиснути **Import CSV** або перетягнути файл у вікно;
-- кнопка **Load sample** для швидкого знайомства: імпортує демонстраційні дані у ваш обліковий запис;
-- автоматичні категорії: Groceries, Transport, Rent, Utilities, Dining, Shopping, Health, Sports, Income, Other;
-- підсумки: доходи, витрати, баланс і кількість операцій;
-- фільтри за категорією та датами, пошук за описом;
-- діаграма й розбивка витрат за категоріями;
-- таблиця операцій.
+- CSV import: choose a file and press **Import CSV**, or drag the file onto the window;
+- a **Load sample** button for a quick look: it imports demo data into your account;
+- automatic categories: Groceries, Transport, Rent, Utilities, Dining, Shopping, Health, Sports, Income, Other;
+- totals: income, spending, net and number of transactions;
+- filters by category and date, and search by description;
+- a chart and breakdown of spending by category;
+- a transaction table.
 
-Суми відображаються в доларах США.
+Amounts are shown in US dollars.
 
-## Формат CSV
+## CSV format
 
 ```csv
 date,description,amount
@@ -26,54 +26,54 @@ date,description,amount
 2026-01-04,Lidl supermarket groceries,-64.20
 ```
 
-- **Колонки:** `date`, `description`, `amount` (регістр назв не важливий, зайві колонки ігноруються). Роздільник — кома.
-- **Дата:** `2026-03-14`, `14.03.2026` або `03/14/2026`. У датах зі скісною рискою першим вважається місяць, якщо з файлу не видно, що це день.
-- **Сума:** відʼємна — витрата, додатна — дохід. Підтримуються `-1234.50`, `"-1,234.50"` і `"-1 234,50"`. Значення з комою беріть у лапки.
-- **Обмеження:** до 2 МБ і 10 000 рядків за одне завантаження.
+- **Columns:** `date`, `description`, `amount` (column names are not case-sensitive, extra columns are ignored). The separator is a comma.
+- **Date:** `2026-03-14`, `14.03.2026` or `03/14/2026`. In slash dates the month comes first, unless the file shows that the day does.
+- **Amount:** negative is an expense, positive is income. `-1234.50`, `"-1,234.50"` and `"-1 234,50"` are all accepted. Quote values that contain a comma.
+- **Limits:** up to 2 MB and 10,000 rows per upload.
 
-Рядки з порожніми або некоректними значеннями відхиляються. Операції з такими самими датою, описом і сумою, які вже є у вашому обліковому записі, під час повторного імпорту пропускаються. Після імпорту видно, скільки рядків додано, пропущено й відхилено.
+Rows with empty or invalid values are rejected. When you import again, transactions with the same date, description and amount as ones already in your account are skipped. After an import the app shows how many rows were added, skipped and rejected.
 
-Категорія визначається за англійськими ключовими словами в описі ([categories.py](backend/app/categories.py)). Витрата без збігу потрапляє в Other, дохід — в Income.
+The category comes from English keywords in the description ([categories.py](backend/app/categories.py)). An expense with no match goes to Other, income goes to Income.
 
-## Технології та структура
+## Tech stack and layout
 
-| Частина | Технології | Де в репозиторії |
+| Part | Technology | Location |
 |---|---|---|
 | API | Python 3.12, FastAPI, pandas, SQLAlchemy | `backend/` |
-| Вебінтерфейс | React, TypeScript, Vite, Recharts | `frontend/` |
-| База даних | PostgreSQL | локально — Docker, у продакшені — Neon |
-| Автентифікація | Auth0 | |
+| Web interface | React, TypeScript, Vite, Recharts | `frontend/` |
+| Database | PostgreSQL | Docker locally, Neon in production |
+| Authentication | Auth0 | |
 
-Шлях даних: CSV → pandas → правила категорій → PostgreSQL → REST API → дашборд.
+Data flow: CSV → pandas → category rules → PostgreSQL → REST API → dashboard.
 
-| Маршрут API | Призначення |
+| API route | Purpose |
 |---|---|
-| `GET /health` | перевірка стану, без авторизації |
-| `POST /imports` | імпорт CSV |
-| `GET /transactions` | список операцій з фільтрами |
-| `GET /summary/by-category` | суми за категоріями |
+| `GET /health` | health check, no authorization |
+| `POST /imports` | CSV import |
+| `GET /transactions` | filtered list of transactions |
+| `GET /summary/by-category` | totals by category |
 
-Усі маршрути, крім `/health`, вимагають access token від Auth0.
+Every route except `/health` requires an Auth0 access token.
 
-## Локальний запуск
+## Run locally
 
-Потрібні:
+You need:
 
 - Python 3.12
-- Node.js 20.19+ або 22.12+
+- Node.js 20.19+ or 22.12+
 - Docker Desktop
-- обліковий запис Auth0
+- an Auth0 account
 
-### 1. Налаштуйте Auth0
+### 1. Set up Auth0
 
-У [панелі Auth0](https://manage.auth0.com/):
+In the [Auth0 dashboard](https://manage.auth0.com/):
 
-1. **Applications → APIs → Create API.** Identifier: `https://expense-analytics-api`, алгоритм підпису: RS256.
-2. **Applications → Applications → Create Application → Single Page Application.** Додайте `http://localhost:5173` у **Allowed Callback URLs**, **Allowed Logout URLs** і **Allowed Web Origins**.
-3. **Authentication → Database → Username-Password-Authentication.** Переконайтеся, що **Disable Sign Ups** вимкнено.
-4. У вкладці **Connections** застосунку залиште `Username-Password-Authentication` увімкненим.
+1. **Applications → APIs → Create API.** Identifier: `https://expense-analytics-api`, signing algorithm: RS256.
+2. **Applications → Applications → Create Application → Single Page Application.** Add `http://localhost:5173` to **Allowed Callback URLs**, **Allowed Logout URLs** and **Allowed Web Origins**.
+3. **Authentication → Database → Username-Password-Authentication.** Make sure **Disable Sign Ups** is off.
+4. In the application's **Connections** tab, keep `Username-Password-Authentication` on.
 
-### 2. Створіть файли зі змінними середовища
+### 2. Create the environment files
 
 ```powershell
 Copy-Item backend/.env.example backend/.env
@@ -83,31 +83,31 @@ Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env.local
 ```
 
-Впишіть у них значення зі свого облікового запису Auth0. Ці файли не можна комітити.
+Fill them in with the values from your Auth0 account. Never commit these files.
 
-| Змінна | Де | Призначення |
+| Variable | Where | Purpose |
 |---|---|---|
-| `AUTH0_DOMAIN` | backend | домен Auth0 |
-| `AUTH0_AUDIENCE` | backend | Identifier вашого API |
-| `DATABASE_URL` | backend | рядок підключення SQLAlchemy (`postgresql+psycopg://…`); без неї використовується локальна база з `docker-compose.yml` |
-| `CORS_ORIGINS` | backend | дозволені адреси вебінтерфейсу через кому; типово — локальні |
-| `LEGACY_OWNER_ID` | backend | необовʼязкова, див. нижче |
-| `VITE_AUTH0_DOMAIN` | frontend | домен Auth0 |
-| `VITE_AUTH0_CLIENT_ID` | frontend | Client ID застосунку |
-| `VITE_AUTH0_AUDIENCE` | frontend | той самий Identifier API |
-| `VITE_API_URL` | frontend | адреса API; типово `http://127.0.0.1:8000` |
+| `AUTH0_DOMAIN` | backend | Auth0 domain |
+| `AUTH0_AUDIENCE` | backend | your API's Identifier |
+| `DATABASE_URL` | backend | SQLAlchemy connection string (`postgresql+psycopg://…`); without it the local database from `docker-compose.yml` is used |
+| `CORS_ORIGINS` | backend | allowed web interface addresses, comma-separated; local ones by default |
+| `LEGACY_OWNER_ID` | backend | optional, see below |
+| `VITE_AUTH0_DOMAIN` | frontend | Auth0 domain |
+| `VITE_AUTH0_CLIENT_ID` | frontend | the application's Client ID |
+| `VITE_AUTH0_AUDIENCE` | frontend | the same API Identifier |
+| `VITE_API_URL` | frontend | API address; `http://127.0.0.1:8000` by default |
 
-### 3. Запустіть
+### 3. Start the app
 
-У Windows достатньо одного скрипта: він піднімає базу, встановлює залежності та запускає API й вебінтерфейс.
+On Windows one script is enough: it starts the database, installs dependencies and runs the API and the web interface.
 
 ```powershell
 .\start.bat
 ```
 
-Або вручну з кореня репозиторію.
+Or do it by hand from the repository root.
 
-База даних:
+Database:
 
 ```powershell
 docker compose up -d
@@ -127,7 +127,7 @@ backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --env-file backend/.env --reload --port 8000
 ```
 
-Вебінтерфейс (в іншому терміналі):
+Web interface (in another terminal):
 
 ```powershell
 npm --prefix frontend install
@@ -137,27 +137,27 @@ npm --prefix frontend install
 npm --prefix frontend run dev
 ```
 
-У macOS та Linux замість `py -3.12` використовуйте `python3.12`, а замість `backend/.venv/Scripts/python.exe` — `backend/.venv/bin/python`.
+On macOS and Linux use `python3.12` instead of `py -3.12`, and `backend/.venv/bin/python` instead of `backend/.venv/Scripts/python.exe`.
 
-Вебінтерфейс: http://localhost:5173. Документація API: http://127.0.0.1:8000/docs.
+Web interface: http://localhost:5173. API docs: http://127.0.0.1:8000/docs.
 
-## Хостинг
+## Hosting
 
-Продакшен розміщено на **Render**, база даних — PostgreSQL у **Neon**. Push у гілку `main` автоматично розгортає нову версію. Налаштування сервісів і значення змінних зберігаються в панелі Render, а не в репозиторії.
+Production runs on **Render**, with a **Neon** PostgreSQL database. A push to `main` deploys the new version automatically. Service settings and variable values are kept in the Render dashboard, not in the repository.
 
-Для власного розгортання:
+To deploy your own copy:
 
-- задайте backend змінні `DATABASE_URL`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE` і `CORS_ORIGINS`;
-- задайте frontend змінні `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE` і `VITE_API_URL` (вони вбудовуються під час збірки);
-- додайте адресу сайту в три поля URL застосунку в Auth0.
+- set `DATABASE_URL`, `AUTH0_DOMAIN`, `AUTH0_AUDIENCE` and `CORS_ORIGINS` for the backend;
+- set `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE` and `VITE_API_URL` for the frontend (they are built into the bundle);
+- add the site's address to the three URL fields of the Auth0 application.
 
-### Старі записи без власника
+### Old rows without an owner
 
-Під час запуску API додає колонку `user_id` до таблиці `transactions`, якщо її ще немає. Записи, створені раніше, не мають власника, тому їх ніхто не бачить. Щоб привласнити їх, увійдіть у застосунок, скопіюйте свій **user_id** в Auth0 (**User Management → Users**), задайте його в `LEGACY_OWNER_ID` і перезапустіть API. Після цього змінну можна прибрати.
+On start, the API adds the `user_id` column to the `transactions` table if it is missing. Rows created before that have no owner, so nobody sees them. To take them over, log in to the app, copy your **user_id** in Auth0 (**User Management → Users**), set it as `LEGACY_OWNER_ID` and restart the API. The variable can be removed afterwards.
 
-## Тести
+## Tests
 
-Backend (pytest, SQLite у памʼяті; PostgreSQL та Auth0 не потрібні):
+Backend (pytest with in-memory SQLite; PostgreSQL and Auth0 are not needed):
 
 ```powershell
 backend/.venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt
@@ -173,7 +173,7 @@ Frontend (Vitest):
 npm --prefix frontend test
 ```
 
-Лінтер і збірка:
+Lint and build:
 
 ```powershell
 npm --prefix frontend run lint

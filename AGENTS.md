@@ -47,7 +47,7 @@ npm --prefix frontend run build
 - **Categories** are listed in `categories.py` and again in `App.tsx` (`CATEGORIES`, `CATEGORY_COLORS`). Change both.
 - **Tests** must not need Postgres or a real Auth0 tenant.
 - **Secrets.** Never commit `.env`, `.env.local`, connection strings or tokens. New variables go into the matching `.env.example` with placeholder values.
-- **Language.** UI text and code comments are in English; `README.md` is in Ukrainian.
+- **Language.** UI text, code comments and documentation are in English.
 
 ## Git and deployment
 
